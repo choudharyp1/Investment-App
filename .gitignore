@@ -1,0 +1,9 @@
+__pycache__/
+.DS_Store
+
+venv/
+
+# Ignore data files and virtual environment
+transactions.csv
+output/
+companies
