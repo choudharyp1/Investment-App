@@ -2,15 +2,16 @@ import csv
 import datetime
 from typing import Dict, List
 
-# import xl
-
-from pandas import DataFrame, ExcelWriter
 import pandas
-from company import Company
+from pandas import DataFrame, ExcelWriter
 
+from company import Company
 from stockbuy import StockBuy
 from stocksell import StockSell
 from transaction import Transaction
+
+# import xl
+
 
 NAME = "name"
 OWNED_QUANTITY = "owned_quantity"
@@ -52,15 +53,16 @@ class InvestmentAccount:
         print(self.company_map)
 
     def generate_excel_sheets(self) -> None:
-        pivot_df = self.get_privot_dataframe()
+        pivot_styled = self.get_styled_privot_dataframe()
+        pivot_df = self.get_privot_dataframe()  # Get the raw DataFrame
         transactions_df = self.get_transactions_dataframe()
         with ExcelWriter("data/output/pivot.xlsx") as writer:
-            pivot_df.to_excel(
+            pivot_styled.to_excel(
                 writer, sheet_name="Pivot", header=True, float_format="%.2f", na_rep=""
             )
             worksheet = writer.sheets["Pivot"]  # pull worksheet object
-            for idx, col in enumerate(pivot_df.data):  # loop through all columns
-                series = pivot_df.data[col]
+            for idx, col in enumerate(pivot_df):  # loop through all columns
+                series = pivot_df[col]
                 max_len = (
                     max(
                         (
@@ -97,14 +99,39 @@ class InvestmentAccount:
         quantities = self.get_quantities()
         c = []
         for i in range(len(companies)):
-            print(
-                f"{companies[i]} {quantities.get(OWNED_QUANTITY)[i]} {quantities.get(COST_PER_SHARE)[i]} {quantities.get(COST_VALUE)[i]} {quantities.get(MARKET_PRICE_PER_SHARE)[i]} {quantities.get(MARKET_VALUE)[i]} {quantities.get(MARKET_PROFIT)[i]} {quantities.get(SOLD_QUANTITY)[i]} {quantities.get(BOOKED_PROFIT)[i]} {quantities.get(TOTAL_PROFIT)[i]}"
-            )
+            owned_qty = quantities.get(OWNED_QUANTITY, [])
+            cost_per_share = quantities.get(COST_PER_SHARE, [])
+            cost_value = quantities.get(COST_VALUE, [])
+            market_price = quantities.get(MARKET_PRICE_PER_SHARE, [])
+            market_value = quantities.get(MARKET_VALUE, [])
+            market_profit = quantities.get(MARKET_PROFIT, [])
+            sold_qty = quantities.get(SOLD_QUANTITY, [])
+            booked_profit = quantities.get(BOOKED_PROFIT, [])
+            total_profit = quantities.get(TOTAL_PROFIT, [])
+
+            if (
+                i < len(owned_qty)
+                and i < len(cost_per_share)
+                and i < len(cost_value)
+                and i < len(market_price)
+                and i < len(market_value)
+                and i < len(market_profit)
+                and i < len(sold_qty)
+                and i < len(booked_profit)
+                and i < len(total_profit)
+            ):
+                print(
+                    f"{companies[i]} {owned_qty[i]} {cost_per_share[i]} {cost_value[i]} {market_price[i]} {market_value[i]} {market_profit[i]} {sold_qty[i]} {booked_profit[i]} {total_profit[i]}"
+                )
             c.append(companies[i])
         c.append("Total")
         df = DataFrame(quantities, index=c)
+        return df
+
+    def get_styled_privot_dataframe(self):
+        df = self.get_privot_dataframe()
         last_row = pandas.IndexSlice[df.index[df.index == "Total"], :]
-        return df.style.applymap(df_style, subset=last_row)
+        return df.style.map(df_style, subset=last_row)
 
     def get_transactions_dataframe(self) -> DataFrame:
         dates = []
@@ -213,7 +240,8 @@ def load_current_state(transactions: List[Transaction]) -> Dict[str, Company]:
             company_map[company_name] = Company(company_name)
 
         company = company_map.get(company_name)
-        company.process_transaction(transaction)
+        if company is not None:
+            company.process_transaction(transaction)
 
     for _, company in company_map.items():
         company.calculate_market_profit()
